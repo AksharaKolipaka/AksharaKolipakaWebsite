@@ -40,6 +40,27 @@ html {
   scroll-behavior: smooth;
 }
 
+body { overflow-wrap: break-word; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .liquid-glass-distortion { filter: none !important; backdrop-filter: blur(8px); }
+}
+
+@media (min-width: 640px) and (max-height: 600px) {
+  .hero-copy { padding-top: 96px; gap: 12px; }
+  .hero-copy h1 { font-size: clamp(2rem, 5vw, 3rem); }
+  .hero-copy > div { font-size: 1rem; }
+}
+
 @layer utilities {
   .gemini-blue-glow {
     color: #3b82f6 !important; 

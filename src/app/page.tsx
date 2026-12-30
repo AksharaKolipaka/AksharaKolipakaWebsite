@@ -1,27 +1,30 @@
 import HeroSection from "@/components/HeroSection";
 import AboutSection from "@/components/AboutSection";
+import ExperienceSection from "@/components/ExperienceSection";
 import ProjectsSection from "@/components/ProjectsSection";
 import Contact from "@/components/ContactSection"; 
-import Navbar from "@/components/Navbar";
 
 export default function Home() {
   return (
-    <main className="bg-black text-white selection:bg-blue-500/30">
-      <Navbar />
+    <main id="main-content" tabIndex={-1} className="relative bg-black text-white selection:bg-blue-500/30">
       
       <div id="home">
         <HeroSection />
       </div>
 
-      <div id="about" className="scroll-mt-20"> 
+      <div>
         <AboutSection />
       </div>
 
-      <div id="projects" className="scroll-mt-20">
+      <div id="experience" className="scroll-mt-28">
+        <ExperienceSection />
+      </div>
+
+      <div id="projects" className="scroll-mt-28">
         <ProjectsSection />
       </div>
 
-      <div id="contact" className="scroll-mt-20">
+      <div>
         <Contact />
       </div>
     </main>

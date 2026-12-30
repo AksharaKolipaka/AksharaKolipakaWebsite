@@ -1,7 +1,6 @@
-// @ts-nocheck
 'use client';
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useId, useState } from 'react';
+import { motion, type HTMLMotionProps, type Variants } from 'motion/react';
 
 import { ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -41,13 +40,12 @@ export const LiquidGlassCard = ({
   ...props
 }: LiquidGlassCardProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const filterId = useId().replace(/:/g, '');
 
-  const handleToggleExpansion = (e: {
-    target: { closest: (arg0: string) => any };
-  }) => {
+  const handleToggleExpansion = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!expandable) return;
     // Don't toggle if clicking on interactive elements
-    if (e.target.closest('a, button, input, select, textarea')) return;
+    if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea')) return;
     setIsExpanded(!isExpanded);
   };
 
@@ -80,7 +78,7 @@ export const LiquidGlassCard = ({
       '0 4px 4px rgba(0, 0, 0, 0.15), 0 0 12px rgba(0, 0, 0, 0.08), 0 0 60px rgba(255, 255, 255, 0.3)',
   };
 
-  const containerVariants = expandable
+  const containerVariants: Variants = expandable
     ? {
         collapsed: {
           width: width || 'auto',
@@ -101,9 +99,7 @@ export const LiquidGlassCard = ({
       }
     : {};
 
-  const MotionComponent = draggable || expandable ? motion.div : 'div';
-
-  const motionProps =
+  const motionProps: HTMLMotionProps<'div'> =
     draggable || expandable
       ? {
           variants: expandable ? containerVariants : undefined,
@@ -134,10 +130,10 @@ export const LiquidGlassCard = ({
   return (
     <>
       {/* Hidden SVG Filter */}
-      <svg className='hidden'>
+      <svg aria-hidden='true' className='hidden'>
         <defs>
           <filter
-            id='glass-blur'
+            id={filterId}
             x='0'
             y='0'
             width='100%'
@@ -160,7 +156,7 @@ export const LiquidGlassCard = ({
           </filter>
         </defs>
       </svg>
-      <MotionComponent
+      <motion.div
         className={cn(
           `relative ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${expandable ? 'cursor-pointer' : ''}`,
           className
@@ -175,10 +171,10 @@ export const LiquidGlassCard = ({
       >
         {/* Bend Layer (Backdrop blur with distortion) */}
         <div
-          className={`absolute inset-0 ${blurClasses[blurIntensity]} z-0`}
+          className={`liquid-glass-distortion absolute inset-0 ${blurClasses[blurIntensity]} z-0`}
           style={{
             borderRadius,
-            filter: 'url(#glass-blur)',
+            filter: `url(#${filterId})`,
           }}
         />
 
@@ -202,7 +198,7 @@ export const LiquidGlassCard = ({
 
         {/* Content */}
         {children}
-      </MotionComponent>
+      </motion.div>
     </>
   );
 };

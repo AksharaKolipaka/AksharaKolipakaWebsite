@@ -1,22 +1,11 @@
 "use client";
-import { cn } from "@/lib/utils";
-import React, { useEffect, useRef, useState } from "react";
-import { createNoise3D } from "simplex-noise";
 
-export const WavyBackground = ({
-  children,
-  className,
-  containerClassName,
-  colors,
-  waveWidth,
-  backgroundFill,
-  blur = 10,
-  speed = "fast",
-  waveOpacity = 0.5,
-  ...props
-}: {
-  children?: any;
-  className?: string;
+import { cn } from "@/lib/utils";
+import { useEffect, useRef, type HTMLAttributes } from "react";
+import { createNoise3D } from "simplex-noise";
+import { useAnimationActive } from "@/hooks/use-animation-active";
+
+type WavyBackgroundProps = HTMLAttributes<HTMLDivElement> & {
   containerClassName?: string;
   colors?: string[];
   waveWidth?: number;
@@ -24,108 +13,79 @@ export const WavyBackground = ({
   blur?: number;
   speed?: "slow" | "fast";
   waveOpacity?: number;
-  [key: string]: any;
-}) => {
-  const noise = createNoise3D();
-  let w: number,
-    h: number,
-    nt: number,
-    i: number,
-    x: number,
-    ctx: any,
-    canvas: any;
+};
+
+export function WavyBackground({ children, className, containerClassName, colors,
+  waveWidth = 50, backgroundFill = "black", blur = 10, speed = "fast", waveOpacity = 0.5,
+  ...props }: WavyBackgroundProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const getSpeed = () => {
-    switch (speed) {
-      case "slow":
-        return 0.001;
-      case "fast":
-        return 0.002;
-      default:
-        return 0.001;
-    }
-  };
+  const active = useAnimationActive(containerRef);
+  const colorKey = (colors ?? ["#38bdf8", "#818cf8", "#c084fc", "#e879f9", "#22d3ee"]).join(",");
+  const phase = useRef(0);
 
-  const init = () => {
-    canvas = canvasRef.current;
-    ctx = canvas.getContext("2d");
-    w = ctx.canvas.width = window.innerWidth;
-    h = ctx.canvas.height = window.innerHeight;
-    ctx.filter = `blur(${blur}px)`;
-    nt = 0;
-    window.onresize = function () {
-      w = ctx.canvas.width = window.innerWidth;
-      h = ctx.canvas.height = window.innerHeight;
-      ctx.filter = `blur(${blur}px)`;
-    };
-    render();
-  };
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!container || !canvas || !ctx) return;
+    const noise = createNoise3D();
+    const palette = colorKey.split(",");
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    let lastTime = 0;
 
-  const waveColors = colors ?? [
-    "#38bdf8",
-    "#818cf8",
-    "#c084fc",
-    "#e879f9",
-    "#22d3ee",
-  ];
-  const drawWave = (n: number) => {
-    nt += getSpeed();
-    for (i = 0; i < n; i++) {
-      ctx.beginPath();
-      ctx.lineWidth = waveWidth || 50;
-      ctx.strokeStyle = waveColors[i % waveColors.length];
-      for (x = 0; x < w; x += 5) {
-        var y = noise(x / 800, 0.3 * i, nt) * 100;
-        ctx.lineTo(x, y + h * 0.5); 
+    const draw = () => {
+      if (!width || !height) return;
+      const verticalScale = height / window.innerHeight;
+      ctx.fillStyle = backgroundFill;
+      ctx.globalAlpha = waveOpacity;
+      ctx.fillRect(0, 0, width, height);
+      ctx.filter = `blur(${Math.max(1, blur * verticalScale)}px)`;
+      for (let index = 0; index < 5; index++) {
+        ctx.beginPath();
+        ctx.lineWidth = waveWidth * verticalScale;
+        ctx.strokeStyle = palette[index % palette.length];
+        for (let x = 0; x <= width; x += 5) {
+          const y = noise(x / 800, 0.3 * index, phase.current) * 100 * verticalScale;
+          ctx.lineTo(x, y + height * 0.5);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
-      ctx.closePath();
-    }
-  };
-
-  let animationId: number;
-  const render = () => {
-    ctx.fillStyle = backgroundFill || "black";
-    ctx.globalAlpha = waveOpacity || 0.5;
-    ctx.fillRect(0, 0, w, h);
-    drawWave(5);
-    animationId = requestAnimationFrame(render);
-  };
-
-  useEffect(() => {
-    init();
-    return () => {
-      cancelAnimationFrame(animationId);
+      ctx.filter = "none";
     };
-  }, []);
 
-  const [isSafari, setIsSafari] = useState(false);
-  useEffect(() => {
-    setIsSafari(
-      typeof window !== "undefined" &&
-        navigator.userAgent.includes("Safari") &&
-        !navigator.userAgent.includes("Chrome")
-    );
-  }, []);
+    const resize = () => {
+      const rect = container.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    };
+    const render = (time: number) => {
+      if (time - lastTime >= 1000 / 30) {
+        const delta = lastTime ? Math.min(time - lastTime, 100) : 1000 / 30;
+        phase.current += (speed === "slow" ? 0.001 : 0.002) * delta / (1000 / 60);
+        draw();
+        lastTime = time;
+      }
+      frame = requestAnimationFrame(render);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    if (active) frame = requestAnimationFrame(render);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [active, backgroundFill, blur, colorKey, speed, waveOpacity, waveWidth]);
 
   return (
-    <div
-      className={cn(
-        "relative h-screen w-full flex flex-col items-center justify-center overflow-hidden bg-black",
-        containerClassName
-      )}
-    >
-      <canvas
-        className="absolute inset-0 z-0 h-full w-full" 
-        ref={canvasRef}
-        id="canvas"
-        style={{
-          ...(isSafari ? { filter: `blur(${blur}px)` } : {}),
-        }}
-      ></canvas>
-      <div className={cn("relative z-10 w-full", className)} {...props}>
-        {children}
-      </div>
+    <div ref={containerRef} className={cn("relative flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-black", containerClassName)}>
+      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
+      <div className={cn("relative z-10 w-full", className)} {...props}>{children}</div>
     </div>
   );
-};
+}

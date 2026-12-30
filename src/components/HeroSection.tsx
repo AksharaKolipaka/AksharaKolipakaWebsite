@@ -36,7 +36,7 @@ export default function HeroSection() {
       </div>
 
       {/* 2. MOBILE VERSION (Visible < 640px) */}
-      <div className="block sm:hidden relative pt-10">
+      <div className="block sm:hidden relative pt-14">
         <HeroText title="Akshara Kolipaka" />
 
         <div className="-mt-12 -mb-12"> 

@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { FloatingNav } from "./ui/floating-navbar";
-import { Home, User, FolderGit2, Mail } from "lucide-react";
+import { Home, User, BriefcaseBusiness, FolderGit2, Mail } from "lucide-react";
 
 export default function Navbar() {
   const navItems = [
@@ -14,6 +14,11 @@ export default function Navbar() {
       name: "About",
       link: "#about",
       icon: <User className="h-5 w-5 text-neutral-500 dark:text-white" />,
+    },
+    {
+      name: "Experience",
+      link: "#experience",
+      icon: <BriefcaseBusiness className="h-5 w-5 text-neutral-500 dark:text-white" />,
     },
     {
       name: "Projects",

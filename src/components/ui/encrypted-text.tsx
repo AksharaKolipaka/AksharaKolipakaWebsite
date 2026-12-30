@@ -1,168 +1,56 @@
 "use client";
-import React, { useEffect, useRef, useState } from "react";
-import { motion, useInView } from "motion/react";
+
+import { useEffect, useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "motion/react";
 import { cn } from "@/utils/cn";
 
 type EncryptedTextProps = {
-  text: string;
-  className?: string;
-  revealDelayMs?: number;
-  charset?: string;
-  flipDelayMs?: number;
-  encryptedClassName?: string;
-  revealedClassName?: string;
+  text: string; className?: string; revealDelayMs?: number; charset?: string;
+  flipDelayMs?: number; encryptedClassName?: string; revealedClassName?: string;
 };
 
-const DEFAULT_CHARSET =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-function generateRandomCharacter(charset: string): string {
-  const index = Math.floor(Math.random() * charset.length);
-  return charset.charAt(index);
-}
-
-function generateGibberishPreservingSpaces(
-  original: string,
-  charset: string,
-): string {
-  if (!original) return "";
-  let result = "";
-  for (let i = 0; i < original.length; i += 1) {
-    const ch = original[i];
-    result += ch === " " ? " " : generateRandomCharacter(charset);
-  }
-  return result;
-}
-
-export const EncryptedText: React.FC<EncryptedTextProps> = ({
-  text,
-  className,
-  revealDelayMs = 50,
-  charset = DEFAULT_CHARSET,
-  flipDelayMs = 50,
-  encryptedClassName,
-  revealedClassName,
-}) => {
+export function EncryptedText({ text, className, revealDelayMs = 50,
+  charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", flipDelayMs = 50,
+  encryptedClassName, revealedClassName }: EncryptedTextProps) {
   const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true });
-
-  // Key fix: Start with empty array to avoid SSR/client mismatch
-  const [revealCount, setRevealCount] = useState<number>(0);
-  const [mounted, setMounted] = useState(false);
-  const animationFrameRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number>(0);
-  const lastFlipTimeRef = useRef<number>(0);
-  const scrambleCharsRef = useRef<string[]>([]);
-
-  // Initialize on mount to avoid hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const inView = useInView(ref, { once: true });
+  const reducedMotion = useReducedMotion();
+  const [frame, setFrame] = useState({ text, characters: text, revealed: text.length });
 
   useEffect(() => {
-    if (!isInView || !mounted) return;
-
-    // Initialize scrambled characters on client side only
-    const initial = text
-      ? generateGibberishPreservingSpaces(text, charset)
-      : "";
-    scrambleCharsRef.current = initial.split("");
-    startTimeRef.current = performance.now();
-    lastFlipTimeRef.current = startTimeRef.current;
-    setRevealCount(0);
-
-    let isCancelled = false;
-
+    if (!inView || reducedMotion || !text) return;
+    let animation = 0;
+    let start: number | undefined;
+    let lastFlip = -Infinity;
+    let lastReveal = -1;
+    let characters = text;
     const update = (now: number) => {
-      if (isCancelled) return;
-
-      const elapsedMs = now - startTimeRef.current;
-      const totalLength = text.length;
-      const currentRevealCount = Math.min(
-        totalLength,
-        Math.floor(elapsedMs / Math.max(1, revealDelayMs)),
-      );
-
-      setRevealCount(currentRevealCount);
-
-      if (currentRevealCount >= totalLength) {
-        return;
+      start ??= now;
+      const revealed = Math.min(text.length, Math.floor((now - start) / Math.max(1, revealDelayMs)));
+      const flip = now - lastFlip >= Math.max(16, flipDelayMs);
+      if (flip) {
+        characters = Array.from(text).map((character, index) => index < revealed || character === " "
+          ? character : (charset[Math.floor(Math.random() * charset.length)] ?? character)).join("");
+        lastFlip = now;
       }
-
-      // Re-randomize unrevealed scramble characters on an interval
-      const timeSinceLastFlip = now - lastFlipTimeRef.current;
-      if (timeSinceLastFlip >= Math.max(0, flipDelayMs)) {
-        for (let index = 0; index < totalLength; index += 1) {
-          if (index >= currentRevealCount) {
-            if (text[index] !== " ") {
-              scrambleCharsRef.current[index] =
-                generateRandomCharacter(charset);
-            } else {
-              scrambleCharsRef.current[index] = " ";
-            }
-          }
-        }
-        lastFlipTimeRef.current = now;
+      if (revealed !== lastReveal || flip) {
+        setFrame({ text, characters, revealed });
+        lastReveal = revealed;
       }
-
-      animationFrameRef.current = requestAnimationFrame(update);
+      if (revealed < text.length) animation = requestAnimationFrame(update);
     };
-
-    animationFrameRef.current = requestAnimationFrame(update);
-
-    return () => {
-      isCancelled = true;
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-    };
-  }, [isInView, mounted, text, revealDelayMs, charset, flipDelayMs]);
-
-  if (!text) return null;
-
-  // During SSR and initial client render, show the actual text
-  if (!mounted) {
-    return (
-      <motion.span
-        ref={ref}
-        className={cn(className)}
-        aria-label={text}
-        role="text"
-      >
-        {text.split("").map((char, index) => (
-          <span key={index} className={cn(revealedClassName)}>
-            {char}
-          </span>
-        ))}
-      </motion.span>
-    );
-  }
+    animation = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(animation);
+  }, [inView, reducedMotion, text, charset, revealDelayMs, flipDelayMs]);
 
   return (
-    <motion.span
-      ref={ref}
-      className={cn(className)}
-      aria-label={text}
-      role="text"
-    >
-      {text.split("").map((char, index) => {
-        const isRevealed = index < revealCount;
-        const displayChar = isRevealed
-          ? char
-          : char === " "
-            ? " "
-            : (scrambleCharsRef.current[index] ??
-              generateRandomCharacter(charset));
-
-        return (
-          <span
-            key={index}
-            className={cn(isRevealed ? revealedClassName : encryptedClassName)}
-          >
-            {displayChar}
-          </span>
-        );
+    <motion.span ref={ref} className={className} aria-label={text}>
+      {Array.from(text).map((character, index) => {
+        const revealed = reducedMotion || frame.text !== text || index < frame.revealed;
+        return <span key={index} aria-hidden="true" className={cn(revealed ? revealedClassName : encryptedClassName)}>
+          {revealed ? character : (frame.characters[index] ?? character)}
+        </span>;
       })}
     </motion.span>
   );
-};
+}
