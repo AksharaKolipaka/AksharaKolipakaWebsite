@@ -7,14 +7,12 @@ const phrases = [
   { text: "I'm a " },
   { text: "Computer Science and Statistics", className: "text-[#B1C5FF]" },
   { text: " student at " },
-  { text: "UNC Chapel Hill", className: "text-[#4FABFF]" },
-  { text: ", pursuing a combined " },
-  { text: "BS–MS degree", className: "text-neutral-100" },
-  { text: " with a minor in Data Science. I'm curious about " },
+  { text: "UNC Chapel Hill. ", className: "text-[#4FABFF]" },
+  { text: "I'm curious about " },
   { text: "human-centered AI", className: "text-[#B1C5FF]" },
   { text: " and " },
   { text: "creative technology", className: "text-[#FFB7C5]" },
-  { text: ". Outside of code, you'll find me collecting vintage art prints and exploring new creative outlets." },
+  { text: ". Outside of code, you'll find me painting watercolor landscapes and building creative art projects!" },
 ];
 
 function ChromeStar({ className, id }: { className: string; id: string }) {
